@@ -5,6 +5,11 @@ julia_test(
     srcs = ["hash_test.jl"],
 )
 
+julia_test(
+    name = "startup_test",
+    srcs = ["startup_test.jl"],
+)
+
 config_setting(
     name = "dbg",
     values = {"compilation_mode": "dbg"},
