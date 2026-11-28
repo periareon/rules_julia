@@ -1,0 +1,15 @@
+load("//julia:julia_test.bzl", "julia_test")
+
+julia_test(
+    name = "fixed_heap_addresses_test",
+    srcs = ["fixed_heap_addresses_test.jl"],
+    data = [
+        "heap_addresses.jl",
+        "//julia/private:rules_julia_common.jl",
+    ],
+    env = {
+        "RULES_JULIA_COMMON": "$(rlocationpath //julia/private:rules_julia_common.jl)",
+        "RULES_JULIA_HEAP_PROBE": "$(rlocationpath heap_addresses.jl)",
+    },
+    deps = ["//julia/runfiles"],
+)

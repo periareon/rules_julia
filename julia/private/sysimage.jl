@@ -57,6 +57,7 @@ function run_precompile_statements(files::Vector{String})
 end
 
 function main()
+    fixed_heap_addresses!()
     flags = parse_flags(
         ARGS;
         scalars = ["--config", "--manifest"],
