@@ -16,10 +16,13 @@ using Test
     main = joinpath(work, "src", "main.jl")
     mkpath(dirname(lib))
     write(lib, "f(x) = x + 1\n")
-    write(main, """
-        include(joinpath(ENV["RUNFILES_DIR"], "_main/Foo.jl"))
-        println(f(1))
-        """)
+    write(
+        main,
+        """
+include(joinpath(ENV["RUNFILES_DIR"], "_main/Foo.jl"))
+println(f(1))
+""",
+    )
 
     runfiles = joinpath(work, "runfiles")
     mkpath(runfiles)
@@ -27,10 +30,13 @@ using Test
     write(manifest, "_main/Foo.jl $lib\n_main/main.jl $main\n")
 
     config = joinpath(work, "config.toml")
-    write(config, """
-        includes = ["_main"]
-        runfiles = ["_main/Foo.jl", "_main/main.jl"]
-        """)
+    write(
+        config,
+        """
+includes = ["_main"]
+runfiles = ["_main/Foo.jl", "_main/main.jl"]
+""",
+    )
 
     tmp = joinpath(work, "tmp")
     mkpath(tmp)
