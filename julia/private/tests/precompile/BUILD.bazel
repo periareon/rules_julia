@@ -1,0 +1,21 @@
+load("//julia:julia_test.bzl", "julia_test")
+
+julia_test(
+    name = "precompile_paths_test",
+    srcs = ["precompile_paths_test.jl"],
+    data = [
+        "//julia/private:precompile.jl",
+        "//julia/private:rules_julia_common.jl",
+    ],
+    env = {
+        "RULES_JULIA_COMMON": "$(rlocationpath //julia/private:rules_julia_common.jl)",
+        "RULES_JULIA_PRECOMPILE": "$(rlocationpath //julia/private:precompile.jl)",
+    },
+    # Julia 1.10 has no relocatable caches, so `julia_library` does not
+    # precompile.
+    target_compatible_with = select({
+        "//julia/settings:version_1.10": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
+    deps = ["//julia/runfiles"],
+)

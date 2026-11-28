@@ -15,12 +15,17 @@ function main()
     flags = parse_flags(ARGS; scalars = ["--config", "--manifest", "--depot", "--package"])
     config = require_flag(flags, "--config")
     manifest = require_flag(flags, "--manifest")
-    depot = abspath(require_flag(flags, "--depot"))
+    depot_flag = require_flag(flags, "--depot")
+    depot = stable_path(depot_flag)
     package = require_flag(flags, "--package")
 
     includes, depots, _ = read_config(config)
 
-    tree = mktempdir(prefix = "rules_julia_precompile_")
+    # The cache stores the path of every file it was built from, so the tree
+    # is installed next to the depot, at a path that is the same in every build.
+    tree = stable_path(depot_flag * ".tree")
+    rm(tree; force = true, recursive = true)
+    mkpath(tree)
     install_tree(manifest, tree)
 
     # Julia writes new caches to the first depot. The tree and dependency
@@ -72,6 +77,7 @@ function main()
         end
     end
     found || error("Precompiling `$package` produced no cache files.")
+    fixed_slug!(compiled)
     isempty(unexpected) || error(
         "Precompiling `$package` also compiled other packages, meaning their " *
         "caches were stale or missing:\n  " * join(unexpected, "\n  ") * "\n" *
