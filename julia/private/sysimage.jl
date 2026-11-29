@@ -70,7 +70,12 @@ function main()
 
     includes, depots, _ = read_config(config)
 
-    tree = mktempdir(prefix = "rules_julia_sysimage_")
+    # The image stores the file of every method it holds, so the packages are
+    # installed at a path that is the same in every build: next to the output.
+    # Julia makes `--output-o` absolute against the real working directory.
+    tree = stable_path(relpath(unsafe_string(Base.JLOptions().outputo)) * ".tree")
+    rm(tree; force = true, recursive = true)
+    mkpath(tree)
     install_tree(manifest, tree)
 
     empty!(DEPOT_PATH)

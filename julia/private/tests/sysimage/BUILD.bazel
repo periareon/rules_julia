@@ -33,3 +33,15 @@ julia_test(
         "//julia/runfiles",
     ],
 )
+
+julia_test(
+    name = "sysimage_paths_test",
+    size = "large",
+    srcs = ["sysimage_paths_test.jl"],
+    data = [
+        "//julia/private:rules_julia_common.jl",
+        "//julia/private:sysimage.jl",
+    ],
+    env = {"RULES_JULIA_SYSIMAGE_DRIVER": "$(rlocationpath //julia/private:sysimage.jl)"},
+    deps = ["//julia/runfiles"],
+)
