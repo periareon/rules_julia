@@ -1,0 +1,12 @@
+load("//julia:julia_test.bzl", "julia_test")
+
+julia_test(
+    name = "manifest_tmpdir_test",
+    srcs = ["manifest_tmpdir_test.jl"],
+    data = [
+        "//julia/private:entrypoint.jl",
+        "//julia/private:rules_julia_common.jl",
+    ],
+    env = {"ENTRYPOINT": "$(rlocationpath //julia/private:entrypoint.jl)"},
+    deps = ["//julia/runfiles"],
+)
