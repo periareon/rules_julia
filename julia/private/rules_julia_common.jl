@@ -94,6 +94,44 @@ function install_tree(manifest::String, root::String; keep = _ -> true)
 end
 
 """
+    stable_path(path)
+
+Return an absolute form of `path` that is the same in every build of an action.
+
+Under a sandbox the working directory differs between builds, and package
+paths end up in the caches and images built from them. On Linux a relative
+path is anchored at `/proc/self/cwd` instead of the real directory.
+"""
+function stable_path(path)
+    Sys.islinux() && !isabspath(path) && return joinpath("/proc/self/cwd", normpath(path))
+    return abspath(path)
+end
+
+"""
+    fixed_slug!(compiled)
+
+Rename the cache files under `compiled` (`<depot>/compiled`) so that their names
+do not depend on the build.
+
+Julia names a cache `<key>_<slug>.<ext>`, where the slug depends on the paths the
+package was loaded from. Those differ between builds, and so would the name of
+every cache file. The slug is replaced by `rules`.
+"""
+function fixed_slug!(compiled)
+    for version in readdir(compiled; join = true), entry in readdir(version; join = true)
+        isdir(entry) || continue
+        for name in readdir(entry)
+            m = match(r"^([A-Za-z0-9_]+)_[A-Za-z0-9]{5}(\..+)$", name)
+            m === nothing && continue
+            mv(
+                joinpath(entry, name),
+                joinpath(entry, m.captures[1] * "_rules" * m.captures[2]),
+            )
+        end
+    end
+end
+
+"""
     configure_depots!(root, depots)
 
 Make build-time precompile caches visible. `root` (the runfiles root) is added
