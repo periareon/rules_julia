@@ -9,10 +9,13 @@ load(":toolchain.bzl", "TOOLCHAIN_TYPE")
 
 # Resources declared for `JuliaSysimage`. Emitting the system image object
 # (`julia --output-o`) regenerates native code for the whole image and is the
-# irreducible step; it parallelizes via `JULIA_IMAGE_THREADS`, so the thread
-# count and the declared CPUs are kept in sync. Memory was measured on Julia
-# 1.12.5 / x86_64 Linux at 7.8 GB peak with four threads, with headroom added.
-_IMAGE_THREADS = 4
+# irreducible step. It runs on one thread: with `JULIA_IMAGE_THREADS` above 1
+# the threads' allocations interleave differently in every run, and LLVM lays
+# out stack slots by those addresses, so the same function compiles to
+# different machine code. The thread count and the declared CPUs are kept in
+# sync. Memory was measured on Julia 1.12.5 / x86_64 Linux at 6 GB peak, with
+# headroom added.
+_IMAGE_THREADS = 1
 _MEMORY_MB = 10240
 
 def _sysimage_resource_set(_os_name, _inputs_size):

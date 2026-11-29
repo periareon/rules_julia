@@ -12,6 +12,7 @@
 include(joinpath(@__DIR__, "rules_julia_common.jl"))
 
 function main()
+    fixed_heap_addresses!()
     flags = parse_flags(ARGS; scalars = ["--config", "--manifest", "--depot", "--package"])
     config = require_flag(flags, "--config")
     manifest = require_flag(flags, "--manifest")
