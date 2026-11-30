@@ -1,0 +1,6 @@
+load(":annotations_test.bzl", "annotations_test_suite")
+load(":version_spec_test.bzl", "version_spec_test_suite")
+
+version_spec_test_suite(name = "version_spec_test_suite")
+
+annotations_test_suite(name = "annotations_test_suite")

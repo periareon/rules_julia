@@ -6,6 +6,7 @@ load("//julia/settings:settings.bzl", "julia_minor_version", "julia_minor_versio
 load(":artifact_repository.bzl", "julia_artifact_repository")
 load(":artifacts_toml.bzl", "parse_artifacts_toml")
 load(":manifest_toml.bzl", "parse_manifest_toml")
+load(":version_spec.bzl", "version_matches")
 
 _VERSION_SETTING = "@rules_julia//julia/settings:version_{}"
 
@@ -444,6 +445,45 @@ def _artifact_repositories(*, hub, prefix, package, artifacts, pkg_server, confi
         text += " + " + select_text
     return text
 
+def merge_annotations(annotations, name, version):
+    """Merge the annotations which apply to one version of a package.
+
+    Every matching annotation is applied in the order declared: `patches` and
+    `patch_args` are concatenated and the last `patch_tool` wins.
+
+    Args:
+        annotations (list): `struct(dep, version, ranges, data)` values in the
+            order declared, as the `pkg` extension builds them: the `dep` and
+            `version` as written, the parsed `ranges` of `version` (`None` when
+            it is not a specifier) and the annotation `data` to apply.
+        name (str): The package name.
+        version (str): The package version.
+
+    Returns:
+        dict: The merged annotation data, or `None` if nothing applies.
+    """
+    merged = None
+    for annotation in annotations:
+        if annotation.dep != "*" and annotation.dep != name:
+            continue
+
+        # The version as written always matches. `*` matches every version,
+        # including ones a lockfile records no version for.
+        if annotation.version != version and annotation.version != "*":
+            if annotation.ranges == None or not version_matches(annotation.ranges, version):
+                continue
+
+        if merged == None:
+            merged = {}
+        for key, value in annotation.data.items():
+            if key == "patches":
+                merged[key] = merged.get(key, []) + [patch for patch in value if patch not in merged.get(key, [])]
+            elif key == "patch_args":
+                merged[key] = merged.get(key, []) + list(value)
+            else:
+                merged[key] = value
+    return merged
+
 def _define_graph(*, attrs, prefix, minor, packages, annotations, config_settings):
     """Define the repositories of one package graph.
 
@@ -452,7 +492,7 @@ def _define_graph(*, attrs, prefix, minor, packages, annotations, config_setting
         prefix (str): Repository name prefix for the graph's packages.
         minor (str): The Julia minor version the graph is for, or `None` when unknown.
         packages (dict): Package data in the layout of `Manifest.bazel.json`.
-        annotations (dict): Package annotations.
+        annotations (list): Package annotations, see `merge_annotations`.
         config_settings (dict): Accumulates artifact `config_setting` texts by name.
     """
     all_package_names = list(packages.keys())
@@ -482,7 +522,7 @@ def _define_graph(*, attrs, prefix, minor, packages, annotations, config_setting
         deps = [dep for dep in all_deps if dep in all_package_names]
 
         repo_name = "{}__{}".format(prefix, package_name)
-        package_annotations = annotations.get(package_name)
+        annotation = merge_annotations(annotations, package_name, version)
 
         artifact_deps = _artifact_repositories(
             hub = attrs.name,
@@ -511,23 +551,23 @@ def _define_graph(*, attrs, prefix, minor, packages, annotations, config_setting
             "urls": urls,
         }
 
-        if package_annotations:
-            if "patches" in package_annotations:
-                http_archive_args["patches"] = package_annotations["patches"]
-            if "patch_args" in package_annotations:
-                http_archive_args["patch_args"] = package_annotations["patch_args"]
-            if "patch_tool" in package_annotations:
-                http_archive_args["patch_tool"] = package_annotations["patch_tool"]
+        if annotation:
+            if "patches" in annotation:
+                http_archive_args["patches"] = annotation["patches"]
+            if "patch_args" in annotation:
+                http_archive_args["patch_args"] = annotation["patch_args"]
+            if "patch_tool" in annotation:
+                http_archive_args["patch_tool"] = annotation["patch_tool"]
 
         http_archive(**http_archive_args)
 
-def install(*, module_ctx, attrs, annotations = {}, facts = {}):
+def install(*, module_ctx, attrs, annotations = [], facts = {}):
     """Instantiate the pkg module for the given `install` tag_class attributes.
 
     Args:
         module_ctx (module_ctx): The current module context.
         attrs (struct): The attributes from the `from_manifest` tag class.
-        annotations (dict): Optional dictionary mapping package names to annotation data.
+        annotations (list): Package annotations, see `merge_annotations`.
         facts (dict): Facts persisted by previous evaluations of the extension (a `Facts` object or a dict).
 
     Returns:
