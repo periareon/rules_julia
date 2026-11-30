@@ -180,7 +180,10 @@ const ADDR_NO_RANDOMIZE = Culong(0x0040000)
 # The directory the process is re-run from. Julia sees paths under it and
 # images store some of them, so it is named after the command line: the same in
 # every build of an action, and different for actions that run at the same time.
-launcher_path(key::UInt64) = "/tmp/rules_julia_" * string(key; base = 16, pad = 16)
+# It lies in the temporary directory, so that directory is part of what the
+# image stores and has to be the same in every build too.
+launcher_path(key::UInt64) =
+    joinpath(tempdir(), "rules_julia_" * string(key; base = 16, pad = 16))
 
 # The process id a launcher directory was made by, or `nothing`.
 function launcher_owner(launcher::String)
@@ -202,8 +205,8 @@ installation holds copies of `bin/julia` and `lib/libjulia.*`. Everything else,
 in the installation and in the working directory, is a symbolic link.
 
 A directory left by a killed run is replaced. One in use, by the same action
-in another build that shares `/tmp`, leaves this run a random name of the same
-length, and an image that differs from the other build's.
+in another build that shares the temporary directory, leaves this run a random
+name of the same length, and an image that differs from the other build's.
 """
 function make_launcher(key::UInt64, root::String, cwd::String)
     launcher = launcher_path(key)
@@ -274,8 +277,8 @@ The current process waits for the run, removes the launcher and exits with the
 run's status. It skips its own exit hooks, which under `--output-o` would write
 an image over the one the run wrote. Where `personality` is not allowed (the
 default Docker seccomp profile rejects `ADDR_NO_RANDOMIZE`), the build goes on
-with randomized addresses, and where `/tmp` is not writable, from the
-installation path and the real working directory.
+with randomized addresses, and where the temporary directory is not writable,
+from the installation path and the real working directory.
 """
 function fixed_heap_addresses!()
     Sys.islinux() || return

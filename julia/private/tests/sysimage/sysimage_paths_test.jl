@@ -13,6 +13,9 @@ const DRIVER = rlocation(ENV["RULES_JULIA_SYSIMAGE_DRIVER"])
     try
         exec = mkpath(joinpath(root, "exec"))
         mkpath(joinpath(exec, "src"))
+        # Bazel makes an action's output directory before it runs, and the
+        # driver re-runs from a mirror of the working directory as it is then.
+        mkpath(joinpath(exec, "out"))
         write(joinpath(exec, "src", "pathpkg.jl"), "module pathpkg\nanswer() = 42\nend\n")
         write(joinpath(exec, "manifest.txt"), "_main/pkg/src/pathpkg.jl src/pathpkg.jl\n")
         write(
