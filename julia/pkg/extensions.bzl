@@ -1,6 +1,7 @@
 """Julia Package Extensions"""
 
 load("//julia/pkg/private:pkg.bzl", "install")
+load("//julia/pkg/private:version_spec.bzl", "parse_version", "parse_version_spec")
 
 _DEFAULT_PKG_SERVER = "https://pkg.julialang.org"
 
@@ -69,9 +70,10 @@ _install_tag = tag_class(
 )
 
 _pkg_annotation_tag = tag_class(
+    doc = "Extra settings for a package of the module's `from_manifest` hubs. See Annotations above.",
     attrs = {
         "dep": attr.string(
-            doc = "The name of the package to annotate",
+            doc = "The name of the package to annotate, or `*` for every package (then `version` must be `*` too).",
             mandatory = True,
         ),
         "patch_args": attr.string_list(
@@ -86,6 +88,15 @@ _pkg_annotation_tag = tag_class(
             doc = "List of patch files to apply to the package. See `http_archive.patches`",
             allow_files = [".patch", ".diff"],
             mandatory = False,
+        ),
+        "version": attr.string(
+            doc = """\
+The versions of the package the annotation is applied to, as a Julia version specifier in the
+syntax of a Pkg `[compat]` entry: `1.2` (`[1.2.0, 2.0.0)`), `~1.2.3` (`[1.2.3, 1.3.0)`), `=1.2.3`,
+`>=1.2`, `<2`, `1.2 - 1.4`, or several of these separated by commas. A version exactly as it
+appears in the manifest, such as `1.2.3+0`, matches only that version. Defaults to all versions.
+""",
+            default = "*",
         ),
     },
 )
@@ -104,9 +115,23 @@ def _pkg_impl(module_ctx):
     for mod in module_ctx.modules:
         # Collect annotations from pkg_annotation tags in this module
         # Annotations apply to all from_manifest tags in the same module
-        annotations = {}
+        annotations = []
         for annotation_attrs in mod.tags.pkg_annotation:
             package_name = annotation_attrs.dep
+            version = annotation_attrs.version
+            tag = "`pkg.pkg_annotation(dep = \"{}\", version = \"{}\")` in module `{}`".format(package_name, version, mod.name)
+
+            if package_name == "*" and version != "*":
+                fail("{}: a wildcard `dep` requires a wildcard `version`".format(tag))
+            for existing in annotations:
+                if existing.dep == package_name and existing.version == version:
+                    fail("Duplicate annotation for package {} version {} in module `{}`".format(package_name, version, mod.name))
+
+            # A `version` is the package's version as written, which matches only
+            # itself, or a specifier.
+            spec = parse_version_spec(version)
+            if spec.error and parse_version(version) == None:
+                fail("{}: {}".format(tag, spec.error))
 
             annotation_data = {}
             if annotation_attrs.patches:
@@ -116,7 +141,12 @@ def _pkg_impl(module_ctx):
             if annotation_attrs.patch_tool:
                 annotation_data["patch_tool"] = annotation_attrs.patch_tool
 
-            annotations[package_name] = annotation_data
+            annotations.append(struct(
+                dep = package_name,
+                version = version,
+                ranges = spec.ranges,
+                data = annotation_data,
+            ))
 
         for install_attrs in mod.tags.install:
             # buildifier: disable=print
@@ -174,6 +204,19 @@ use_repo(pkg, "my_deps")
 Each package in the manifests becomes a `julia_library` target available as
 `@my_deps//:<PackageName>`. See the `from_manifest` tag for how integrity values and
 multiple Julia versions are handled.
+
+### Annotations
+
+A `pkg_annotation` changes how a package is fetched, not what resolves. It applies to every
+package whose name is its `dep` and whose version is its `version` exactly or satisfies it as a
+Julia version specifier; `version` defaults to `*`, every version, and `dep = "*"` names every
+package.
+
+An annotation applies to every `from_manifest` hub of the module declaring it, and to no other
+module's. When several match one package they merge, in the order declared: `patches` and
+`patch_args` by concatenation, and for `patch_tool` the last to set it wins. Two annotations
+with the same `dep` and `version` are an error. The labels in `patches` resolve in the module
+declaring it.
 """,
     implementation = _pkg_impl,
     tag_classes = {

@@ -42,6 +42,7 @@ fmt_deps.pkg_annotation(
     dep = "Preferences",
     patch_args = ["-p1"],
     patches = ["//julia/private/format/3rdparty/patches:Preferences.patch"],
+    version = "1.5",
 )
 use_repo(
     fmt_deps,
