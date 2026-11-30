@@ -16,6 +16,9 @@ const DRIVER = rlocation(ENV["RULES_JULIA_PRECOMPILE"])
 function precompile_in(root::String)
     exec = mkpath(joinpath(root, "exec"))
     mkpath(joinpath(exec, "src"))
+    # Bazel makes an action's output directory before it runs, and the driver
+    # re-runs from a mirror of the working directory as it is then.
+    mkpath(joinpath(exec, "out"))
     write(
         joinpath(exec, "Project.toml"),
         "name = \"stablepkg\"\nuuid = \"2d1c8e7a-6a39-4b73-9f0e-0d6f5d4d9a11\"\n",

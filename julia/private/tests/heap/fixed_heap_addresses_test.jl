@@ -53,8 +53,9 @@ end
                 @test parse(UInt, libjulia) != 0
                 @test parse(UInt, base) != 0
                 @test parse(UInt, id) != 0
-                @test startswith(bindir, "/tmp/rules_julia_")
-                @test startswith(cwd, "/tmp/rules_julia_")
+                launchers = joinpath(realpath(tempdir()), "rules_julia_")
+                @test startswith(bindir, launchers)
+                @test startswith(cwd, launchers)
                 # The collector is off for the run.
                 @test collector == "false"
             end
