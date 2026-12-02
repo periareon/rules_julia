@@ -590,6 +590,10 @@
         "artifacts": {},
         "integrity": "sha256-ntrdKh+HtZJiUBbdCp7oO9GBzvwQ6puTOk0fMjEaYeQ="
       },
+      "https://pkg.julialang.org/package/460bff9d-24e4-43bc-9d9f-a8973cb893f4/4e468f521e1f9f86891cb07186de5df90360a666": {
+        "artifacts": {},
+        "integrity": "sha256-g7XXneH8imFT+Siluw23wub2d9SVjJoO/EsF+OLFI58="
+      },
       "https://pkg.julialang.org/package/692b3bcd-3c85-4b1f-b108-f13ce0eb3210/7204148362dafe5fe6a273f855b8ccbe4df8173e": {
         "artifacts": {},
         "integrity": "sha256-0q+c252bZMLBvpYBKqw0zcnh241l5SMx6z0KYFEGF84="
