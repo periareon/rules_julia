@@ -31,7 +31,8 @@ COMPATIBLE_WITH = {compatible_with}
 
 # Packages conventionally keep auxiliary code and generated files under
 # `deps/` and include them from `src/` (e.g. `include("../deps/deps.jl")`),
-# so that directory is shipped alongside the sources.
+# so that directory is shipped alongside the sources. Every other file of the
+# package is data: packages read files such as `README.md` while loading.
 julia_library(
     name = "{name}",
     srcs = glob(
@@ -43,16 +44,16 @@ julia_library(
         allow_empty = True,
     ),
     data = glob(
-        include = [
-            "*.toml",
-            "src/**",
-            "ext/**",
-            "deps/**",
-        ],
+        include = ["**"],
         exclude = [
+            "BUILD.bazel",
+            "WORKSPACE.bazel",
+            "REPO.bazel",
             # A committed manifest would override dependency resolution.
             "Manifest.toml",
             "JuliaManifest.toml",
+            "**/Manifest.toml",
+            "**/JuliaManifest.toml",
             "src/**/*.jl",
             "ext/**/*.jl",
             "deps/**/*.jl",
