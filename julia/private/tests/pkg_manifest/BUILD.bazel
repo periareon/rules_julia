@@ -46,6 +46,12 @@ julia_test(
 )
 
 julia_test(
+    name = "package_files_test",
+    srcs = ["package_files_test.jl"],
+    deps = ["@rules_julia_test_pkg//:ExceptionUnwrapping"],
+)
+
+julia_test(
     name = "artifact_test",
     srcs = ["artifact_test.jl"],
     deps = ["@rules_julia_test_pkg//:Bzip2_jll"],
