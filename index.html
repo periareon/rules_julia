@@ -175,6 +175,11 @@ available, request them and select one with the <code>version</code> setting:</p
 </code></pre>
 <pre><code class="language-text">bazel build --@rules_julia//julia/settings:version=1.11.9 //...
 </code></pre>
+<p>Each toolchain in <code>@julia_toolchains</code>, such as
+<code>julia_1.12.5_x86_64_linux_gnu</code>, also has an alias named
+<code>&lt;toolchain&gt;_toolchain</code> that points at its implementation. To declare your own
+<code>toolchain()</code> targets, for example with other <code>target_settings</code>, use the alias
+instead of registering <code>@julia_toolchains//:all</code>.</p>
 <h3 id="compilation-mode"><a class="header" href="#compilation-mode">Compilation mode</a></h3>
 <p>Optimization level, bounds checking and debug info follow <code>--compilation_mode</code>
 through the toolchain's <code>opt_level</code>, <code>check_bounds</code> and <code>debug_info</code>
