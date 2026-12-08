@@ -571,7 +571,8 @@ def _run_driver(
         mnemonic,
         julia_flags = [],
         env = {},
-        resource_set = None):
+        resource_set = None,
+        toolchain = TOOLCHAIN_TYPE):
     """Run one of the Julia build-time driver scripts.
 
     Args:
@@ -585,6 +586,8 @@ def _run_driver(
         julia_flags (list): Flags for `julia` itself.
         env (dict): Additional environment variables.
         resource_set (callable): Optional `resource_set` for the action.
+        toolchain (Label): The toolchain type `toolchain_info` was resolved
+            from, or None when it comes from an attribute.
     """
     julia_args = ctx.actions.args()
     julia_args.add("--startup-file=no")
@@ -603,6 +606,7 @@ def _run_driver(
         inputs = inputs,
         tools = depset([driver, ctx.file._rules_julia_common], transitive = [toolchain_info.all_files]),
         outputs = outputs,
+        toolchain = toolchain,
         env = dicts.add(
             {
                 "JULIA_NUM_PRECOMPILE_TASKS": "1",
