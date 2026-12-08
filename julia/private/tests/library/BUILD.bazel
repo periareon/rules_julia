@@ -32,6 +32,11 @@ julia_sysimage(
 
 auto_exec_groups_test(
     name = "auto_exec_groups_library_test",
+    # Julia 1.10 does not precompile, so `julia_library` registers no actions.
+    target_compatible_with = select({
+        "//julia/settings:version_1.10": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
     target_under_test = ":writelib",
 )
 
