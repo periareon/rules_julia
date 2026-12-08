@@ -1,5 +1,6 @@
 load("//julia:julia_library.bzl", "julia_library")
-load(":precompile_action_test.bzl", "precompile_cpu_target_test", "precompile_cross_platform_test")
+load("//julia:julia_sysimage.bzl", "julia_sysimage")
+load(":precompile_action_test.bzl", "auto_exec_groups_test", "precompile_cpu_target_test", "precompile_cross_platform_test")
 
 julia_library(
     name = "writelib",
@@ -21,4 +22,20 @@ precompile_cpu_target_test(
 precompile_cross_platform_test(
     name = "precompile_cross_platform_test",
     target_under_test = ":writelib",
+)
+
+julia_sysimage(
+    name = "writelib_image",
+    tags = ["manual"],
+    deps = [":writelib"],
+)
+
+auto_exec_groups_test(
+    name = "auto_exec_groups_library_test",
+    target_under_test = ":writelib",
+)
+
+auto_exec_groups_test(
+    name = "auto_exec_groups_sysimage_test",
+    target_under_test = ":writelib_image",
 )

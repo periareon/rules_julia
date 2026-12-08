@@ -31,3 +31,18 @@ precompile_cross_platform_test = analysistest.make(
         "//command_line_option:platforms": [str(Label("//julia/private/tests:freebsd_x86_64"))],
     },
 )
+
+def _auto_exec_groups_impl(ctx):
+    env = analysistest.begin(ctx)
+
+    # Analysis itself is the check: with the flag, an action that has tools but
+    # no `toolchain` fails the rule. Guard against the target having no actions.
+    asserts.true(env, len(analysistest.target_actions(env)) > 0, "target registers no actions")
+    return analysistest.end(env)
+
+auto_exec_groups_test = analysistest.make(
+    _auto_exec_groups_impl,
+    config_settings = {
+        "//command_line_option:incompatible_auto_exec_groups": True,
+    },
+)

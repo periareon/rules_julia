@@ -564,6 +564,7 @@ def _run_driver(
         ctx,
         *,
         toolchain_info,
+        toolchain,
         driver,
         arguments,
         inputs,
@@ -577,6 +578,8 @@ def _run_driver(
     Args:
         ctx: Rule context.
         toolchain_info (ToolchainInfo): The Julia toolchain.
+        toolchain (Label): The toolchain type `toolchain_info` was resolved
+            from, or None when it comes from an attribute.
         driver (File): The driver script.
         arguments (Args): Arguments for the driver.
         inputs (depset[File]): Action inputs.
@@ -603,6 +606,7 @@ def _run_driver(
         inputs = inputs,
         tools = depset([driver, ctx.file._rules_julia_common], transitive = [toolchain_info.all_files]),
         outputs = outputs,
+        toolchain = toolchain,
         env = dicts.add(
             {
                 "JULIA_NUM_PRECOMPILE_TASKS": "1",
@@ -651,6 +655,7 @@ def _precompile(ctx, *, name, includes, runfiles, dep_depots, toolchain_info, ex
     _run_driver(
         ctx,
         toolchain_info = exec_toolchain_info,
+        toolchain = None,
         driver = ctx.file._precompiler,
         arguments = args,
         inputs = depset([config, manifest], transitive = [runfiles.files]),

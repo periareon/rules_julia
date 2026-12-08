@@ -167,6 +167,7 @@ def _julia_artifact_impl(ctx):
     julia_common.run_driver(
         ctx,
         toolchain_info = toolchain_info,
+        toolchain = None,
         driver = ctx.file._driver,
         arguments = args,
         inputs = depset([manifest] + entries.values()),

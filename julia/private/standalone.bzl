@@ -97,6 +97,7 @@ def _emit_sysimage_object(ctx, *, contents, toolchain_info):
     julia_common.run_driver(
         ctx,
         toolchain_info = toolchain_info,
+        toolchain = TOOLCHAIN_TYPE,
         driver = ctx.file._sysimage_driver,
         arguments = args,
         inputs = depset(
@@ -153,6 +154,7 @@ def _link_with_julia(ctx, *, archive, toolchain_info):
     julia_common.run_driver(
         ctx,
         toolchain_info = toolchain_info,
+        toolchain = TOOLCHAIN_TYPE,
         driver = ctx.file._link_driver,
         arguments = args,
         inputs = depset([archive]),
