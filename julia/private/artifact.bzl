@@ -172,6 +172,7 @@ def _julia_artifact_impl(ctx):
         inputs = depset([manifest] + entries.values()),
         outputs = [tarball, artifacts_toml],
         mnemonic = "JuliaArtifact",
+        toolchain = None,
     )
 
     return [
