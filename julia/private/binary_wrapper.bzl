@@ -109,6 +109,7 @@ def _julia_binary_wrapper_impl(ctx):
         inputs = inputs,
         tools = depset([ctx.file._maker], transitive = [julia_toolchain.all_files]),
         outputs = [output],
+        toolchain = None,
     )
 
     return [DefaultInfo(files = depset([output]))]
