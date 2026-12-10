@@ -1,7 +1,7 @@
 """Julia standalone binary rules"""
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
-load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain")
+load("@rules_cc//cc:find_cc_toolchain.bzl", "CC_TOOLCHAIN_TYPE", "find_cc_toolchain", "use_cc_toolchain")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load(":julia_common.bzl", "julia_common")
 load(":providers.bzl", "JuliaInfo")
@@ -116,8 +116,6 @@ def _emit_sysimage_object(ctx, *, contents, toolchain_info):
 
     return archive
 
-_CC_TOOLCHAIN_TYPE = "@rules_cc//cc:toolchain_type"
-
 def _link_sysimage(ctx, *, archive, toolchain_info):
     """Link a system image object archive into a shared library.
 
@@ -165,7 +163,7 @@ def _link_with_julia(ctx, *, archive, toolchain_info):
 
 def _link_with_cc(ctx, *, archive, toolchain_info):
     """Link with `cc_common.link` and the resolved C++ toolchain."""
-    if not ctx.toolchains[_CC_TOOLCHAIN_TYPE]:
+    if not ctx.toolchains[CC_TOOLCHAIN_TYPE]:
         fail((
             "{}: `--@rules_julia//julia/settings:linker=cc` requires a C++ toolchain " +
             "but none resolved for the target platform. Register one or use the " +
@@ -272,11 +270,11 @@ _SYSIMAGE_ATTRS = {
     ),
 }
 
-_SYSIMAGE_TOOLCHAINS = [
-    TOOLCHAIN_TYPE,
-    # Only used (and only required) when `//julia/settings:linker=cc`.
-    config_common.toolchain_type(_CC_TOOLCHAIN_TYPE, mandatory = False),
-]
+# The C++ toolchain is only used (and only required) when
+# `//julia/settings:linker=cc`. It is declared by the type `rules_cc` runs its
+# link action with: the `@rules_cc//cc:toolchain_type` alias of it is a
+# different label, which `--incompatible_auto_exec_groups` rejects.
+_SYSIMAGE_TOOLCHAINS = [TOOLCHAIN_TYPE] + use_cc_toolchain(mandatory = False)
 
 def _julia_sysimage_impl(ctx):
     toolchain_info = ctx.toolchains[TOOLCHAIN_TYPE]
