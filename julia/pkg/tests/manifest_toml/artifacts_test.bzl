@@ -202,6 +202,12 @@ def _choose_variants_test_impl(ctx):
     data = choose_variants(artifacts["Data"])
     asserts.equals(env, [""], data.selected.keys())
 
+    # `platforms` drops the variants of other platforms but never platform independent ones.
+    restricted = choose_variants(artifacts["Bzip2"], ["x86_64-macos"])
+    asserts.equals(env, ["platform__macos_x86_64"], restricted.selected.keys())
+    asserts.equals(env, ["platform `x86_64-linux` is not in `platforms`", "platform `armv6l-linux` is not in `platforms`"], [reason for _, reason in restricted.skipped])
+    asserts.equals(env, [""], choose_variants(artifacts["Data"], ["x86_64-macos"]).selected.keys())
+
     return unittest.end(env)
 
 _choose_variants_test = unittest.make(_choose_variants_test_impl)

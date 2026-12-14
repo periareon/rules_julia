@@ -185,7 +185,7 @@ def _preference(variant):
     versions = [_version_tuple(extra[key]) for key in sorted(extra.keys())]
     return (-len(extra), versions)
 
-def choose_variants(variants):
+def choose_variants(variants, platforms = []):
     """Pick the variants to offer for every selectable platform.
 
     Variants differing in ABI tags are all kept, since the ABI is decided at
@@ -195,6 +195,8 @@ def choose_variants(variants):
     Args:
         variants (list[dict]): Artifact variants as returned by
             `parse_artifacts_toml`.
+        platforms (list[str]): `<arch>-<os>` pairs to keep. Platform
+            independent variants are always kept; empty keeps every platform.
 
     Returns:
         struct: With fields `selected`, a dict mapping a `selection_key` name
@@ -205,7 +207,11 @@ def choose_variants(variants):
     groups = {}
     skipped = []
     for variant in variants:
-        key = selection_key(variant["tags"])
+        tags = variant["tags"]
+        if platforms and "os" in tags and "{}-{}".format(tags.get("arch"), tags["os"]) not in platforms:
+            skipped.append((variant, "platform `{}-{}` is not in `platforms`".format(tags.get("arch"), tags["os"])))
+            continue
+        key = selection_key(tags)
         if not key.supported:
             skipped.append((variant, key.reason))
             continue
