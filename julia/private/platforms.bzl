@@ -2,7 +2,7 @@
 
 Julia describes the platform an artifact was built for with a set of tags
 (see `Base.BinaryPlatforms`): `os` and `arch` are always present, Linux
-artifacts add `libc`, and packages with Fortran or C++ code add
+and Windows artifacts add `libc`, and packages with Fortran or C++ code add
 `libgfortran_version` and `cxxstring_abi`. At run time `Pkg` compares them
 with the tags of the running Julia. Tags that only one side defines match
 anything.
@@ -118,6 +118,10 @@ def selection_key(tags):
             constraint_values.append(ARCH_CONSTRAINTS[value])
             name_parts.append(value)
         elif key == "libc":
+            # Windows artifacts carry `libc = "msvcrt"`, the only C runtime
+            # Julia ships there; only Linux has variants to choose between.
+            if tags.get("os") != "linux":
+                continue
             if value != ASSUMED_LINUX_LIBC:
                 unsupported = "libc `{}` is not selectable; `{}` is assumed on Linux".format(value, ASSUMED_LINUX_LIBC)
                 break
