@@ -152,6 +152,12 @@ def _selection_key_test_impl(ctx):
     # Only glibc is selectable on Linux until a libc constraint exists.
     asserts.false(env, selection_key({"arch": "x86_64", "libc": "musl", "os": "linux"}).supported)
 
+    # Windows artifacts carry `libc = "msvcrt"`; libc only tells Linux variants apart.
+    windows = selection_key({"arch": "x86_64", "libc": "msvcrt", "os": "windows"})
+    asserts.true(env, windows.supported)
+    asserts.equals(env, "platform__windows_x86_64", windows.name)
+    asserts.equals(env, ["@platforms//os:windows", "@platforms//cpu:x86_64"], windows.constraint_values)
+
     # Unknown ABI values are unsupported.
     asserts.false(env, selection_key({"arch": "x86_64", "libgfortran_version": "9.0.0", "os": "linux"}).supported)
 
