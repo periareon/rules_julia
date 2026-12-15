@@ -29,6 +29,9 @@ _FROM_MANIFEST_ATTRS = {
         doc = "The Julia package server to fetch tarballs from when `manifests` is set.",
         default = _DEFAULT_PKG_SERVER,
     ),
+    "platforms": attr.string_list(
+        doc = "Artifact platforms to fetch, as `<arch>-<os>` pairs such as `x86_64-linux` or `aarch64-macos`. Variants for other platforms get no repository and packages needing them are incompatible there. Empty fetches every selectable platform.",
+    ),
 }
 
 _from_manifest_tag = tag_class(

@@ -359,7 +359,7 @@ def _sanitize(text):
             result += "_"
     return result
 
-def _artifact_repositories(*, hub, prefix, package, artifacts, pkg_server, config_settings):
+def _artifact_repositories(*, hub, prefix, package, artifacts, pkg_server, platforms, config_settings):
     """Define repositories for a package's artifacts and render its `ARTIFACTS` deps.
 
     Args:
@@ -368,6 +368,7 @@ def _artifact_repositories(*, hub, prefix, package, artifacts, pkg_server, confi
         package (str): The package name.
         artifacts (dict): Artifact variants keyed by artifact name.
         pkg_server (str): The package server, used as a mirror for artifacts.
+        platforms (list[str]): `<arch>-<os>` pairs to define repositories for; empty means all.
         config_settings (dict): Accumulates `config_setting` texts keyed by name.
 
     Returns:
@@ -377,7 +378,7 @@ def _artifact_repositories(*, hub, prefix, package, artifacts, pkg_server, confi
     selects = []
     for artifact_name in sorted(artifacts.keys()):
         variants = artifacts[artifact_name]
-        choice = choose_variants(variants)
+        choice = choose_variants(variants, platforms)
 
         # Julia downloads lazy artifacts on first use, so a package may well
         # not have one for every platform it supports. Such an artifact is
@@ -531,6 +532,7 @@ def _define_graph(*, attrs, prefix, minor, packages, annotations, config_setting
             package = package_name,
             artifacts = package_data.get("artifacts", {}),
             pkg_server = attrs.pkg_server,
+            platforms = attrs.platforms,
             config_settings = config_settings,
         )
 
