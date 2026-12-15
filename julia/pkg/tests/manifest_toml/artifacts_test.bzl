@@ -2,6 +2,7 @@
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load("//julia/pkg/private:artifacts_toml.bzl", "parse_artifacts_toml")
+load("//julia/pkg/private:pkg.bzl", "artifact_selects")
 load("//julia/private:platforms.bzl", "abi_suffix", "choose_variants", "config_setting_text", "match_abi", "select_abi_variant", "selection_key")
 
 _ARTIFACTS = """\
@@ -237,6 +238,32 @@ def _abi_match_test_impl(ctx):
 
 _abi_match_test = unittest.make(_abi_match_test_impl)
 
+def _artifact_selects_test_impl(ctx):
+    env = unittest.begin(ctx)
+
+    branches = {
+        "@hub//:platform__linux_x86_64_glibc": ["@linux//:artifact"],
+        "@hub//:platform__macos_aarch64": ["@macos//:artifact"],
+    }
+
+    # Without a variant for the target platform the package is incompatible
+    # there, rather than failing the loading of everything that depends on it.
+    required = artifact_selects(branches, lazy = False)
+    asserts.false(env, "no_match_error" in required.deps)
+    asserts.true(env, "\"@hub//:platform__macos_aarch64\": [\"@macos//:artifact\"]" in required.deps)
+    asserts.true(env, "\"//conditions:default\": []" in required.deps)
+    asserts.true(env, "\"@hub//:platform__linux_x86_64_glibc\": []" in required.compatible)
+    asserts.true(env, "\"//conditions:default\": [\"@platforms//:incompatible\"]" in required.compatible)
+
+    # A lazy artifact is omitted where it has no variant.
+    lazy = artifact_selects(branches, lazy = True)
+    asserts.true(env, "\"//conditions:default\": []" in lazy.deps)
+    asserts.equals(env, None, lazy.compatible)
+
+    return unittest.end(env)
+
+_artifact_selects_test = unittest.make(_artifact_selects_test_impl)
+
 def artifacts_test_suite(name):
     """Define the test suite.
 
@@ -249,4 +276,5 @@ def artifacts_test_suite(name):
         _selection_key_test,
         _choose_variants_test,
         _abi_match_test,
+        _artifact_selects_test,
     )

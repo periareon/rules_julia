@@ -26,7 +26,8 @@ DEPENDENCIES = {dependencies}
 # Prebuilt artifacts, selected for the target platform.
 ARTIFACTS = {artifact_deps}
 
-# The Julia minor version the manifest was resolved for, if any.
+# The Julia minor version the manifest was resolved for, if any, and the
+# platforms every non-lazy artifact has a variant for.
 COMPATIBLE_WITH = {compatible_with}
 
 # Packages conventionally keep auxiliary code and generated files under
@@ -371,10 +372,13 @@ def _artifact_repositories(*, hub, prefix, package, artifacts, pkg_server, confi
         config_settings (dict): Accumulates `config_setting` texts keyed by name.
 
     Returns:
-        str: Starlark text for the package's `ARTIFACTS` list.
+        struct: With fields `deps`, Starlark text for the package's `ARTIFACTS`
+            list, and `compatible`, the `select()` texts to add to its
+            `target_compatible_with`.
     """
     unconditional = []
     selects = []
+    compatible = []
     for artifact_name in sorted(artifacts.keys()):
         variants = artifacts[artifact_name]
         choice = choose_variants(variants)
@@ -389,7 +393,6 @@ def _artifact_repositories(*, hub, prefix, package, artifacts, pkg_server, confi
         # that platform is listed and the consuming rule keeps the one matching
         # the toolchain's `libgfortran_version` and `cxxstring_abi`.
         branches = {}
-        available = []
         for key_name, selection in choice.selected.items():
             labels = []
             platform_suffix = key_name[len("platform__"):] if key_name else "any"
@@ -418,33 +421,49 @@ def _artifact_repositories(*, hub, prefix, package, artifacts, pkg_server, confi
             if key_name:
                 config_settings.setdefault(key_name, config_setting_text(selection.key))
                 branches["@{}//:{}".format(hub, key_name)] = labels
-                available.append(platform_suffix)
             else:
                 unconditional.extend(labels)
 
         if branches:
-            lines = ["select({"]
-            for condition in sorted(branches.keys()):
-                lines.append("        \"{}\": [{}],".format(condition, ", ".join(["\"{}\"".format(label) for label in branches[condition]])))
-            if lazy:
-                lines.append("        \"//conditions:default\": [],")
-                lines.append("    })")
-            else:
-                message = (
-                    "No `{}` artifact of `{}` is available for the target platform. " +
-                    "Available platforms: {}."
-                ).format(
-                    artifact_name,
-                    package,
-                    ", ".join(sorted(available)),
-                )
-                lines.append("    }, no_match_error = \"" + message + "\")")
-            selects.append("\n    ".join(lines))
+            rendered = artifact_selects(branches, lazy)
+            selects.append(rendered.deps)
+            if rendered.compatible:
+                compatible.append(rendered.compatible)
 
     text = "[" + "".join(["\n    \"{}\",".format(label) for label in unconditional]) + ("\n]" if unconditional else "]")
     for select_text in selects:
         text += " + " + select_text
-    return text
+    return struct(deps = text, compatible = compatible)
+
+def artifact_selects(branches, lazy):
+    """Render the `select()`s for one artifact of a package.
+
+    Without a variant for the target platform, a lazy artifact is omitted,
+    since Julia only downloads it on first use. Any other artifact makes the
+    package incompatible there, so that targets depending on it are skipped
+    instead of failing to load.
+
+    Args:
+        branches (dict): Artifact labels keyed by the `config_setting` they apply for.
+        lazy (bool): Whether the artifact is lazy.
+
+    Returns:
+        struct: With fields `deps`, the `select()` of artifact labels, and
+            `compatible`, the `select()` to add to `target_compatible_with`,
+            or `None` for a lazy artifact.
+    """
+    conditions = sorted(branches.keys())
+    deps = "select({\n" + "".join([
+        "        \"{}\": [{}],\n".format(condition, ", ".join(["\"{}\"".format(label) for label in branches[condition]]))
+        for condition in conditions
+    ]) + "        \"//conditions:default\": [],\n    })"
+    if lazy:
+        return struct(deps = deps, compatible = None)
+    compatible = "select({\n" + "".join([
+        "        \"{}\": [],\n".format(condition)
+        for condition in conditions
+    ]) + "        \"//conditions:default\": [\"@platforms//:incompatible\"],\n    })"
+    return struct(deps = deps, compatible = compatible)
 
 def merge_annotations(annotations, name, version):
     """Merge the annotations which apply to one version of a package.
@@ -525,7 +544,7 @@ def _define_graph(*, attrs, prefix, minor, packages, annotations, config_setting
         repo_name = "{}__{}".format(prefix, package_name)
         annotation = merge_annotations(annotations, package_name, version)
 
-        artifact_deps = _artifact_repositories(
+        artifacts = _artifact_repositories(
             hub = attrs.name,
             prefix = prefix,
             package = package_name,
@@ -538,8 +557,8 @@ def _define_graph(*, attrs, prefix, minor, packages, annotations, config_setting
             "build_file_content": _PKG_BUILD_FILE.format(
                 name = package_name,
                 dependencies = deps,
-                artifact_deps = artifact_deps,
-                compatible_with = compatible_with,
+                artifact_deps = artifacts.deps,
+                compatible_with = " + ".join([compatible_with] + artifacts.compatible),
                 prefix = prefix,
                 repo_name = repo_name,
                 version = version,
