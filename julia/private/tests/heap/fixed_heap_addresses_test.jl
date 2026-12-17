@@ -48,7 +48,7 @@ end
                 @test code_b == 0
                 @test out_a == out_b
 
-                libjulia, base, id, bindir, cwd, collector =
+                libjulia, base, id, bindir, cwd, collections =
                     split(out_a, '\n'; keepempty = false)
                 @test parse(UInt, libjulia) != 0
                 @test parse(UInt, base) != 0
@@ -56,8 +56,10 @@ end
                 launchers = joinpath(realpath(tempdir()), "rules_julia_")
                 @test startswith(bindir, launchers)
                 @test startswith(cwd, launchers)
-                # The collector is off for the run.
-                @test collector == "false"
+                # The run collects where Julia can make collections depend
+                # only on what it allocated, and does not collect otherwise.
+                @test (parse(Int, collections) > 0) ==
+                      hasfield(Base.JLOptions, :heap_target_increment)
             end
 
             @testset "exit status is passed on" begin

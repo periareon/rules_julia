@@ -177,6 +177,19 @@ end
 
 const ADDR_NO_RANDOMIZE = Culong(0x0040000)
 
+# Collector flags for the re-run process, on Julia 1.13 and later. They make
+# every collection depend only on what the process allocated: one collector
+# thread, a memory limit that does not depend on the machine, and a fixed amount
+# the heap grows between collections instead of a rate measured in time.
+const COLLECTOR_FLAGS =
+    hasfield(Base.JLOptions, :heap_target_increment) ?
+    ["--gcthreads=1,0", "--heap-size-hint=1T", "--heap-target-increment=256M"] :
+    String[]
+
+# Whether this process was started with `COLLECTOR_FLAGS`.
+collects_by_allocation() =
+    !isempty(COLLECTOR_FLAGS) && Base.JLOptions().heap_target_increment != 0
+
 # The directory the process is re-run from. Julia sees paths under it and
 # images store some of them, so it is named after the command line: the same in
 # every build of an action, and different for actions that run at the same time.
@@ -270,8 +283,11 @@ Child processes, such as the one `Base.require` starts to precompile a
 package, inherit all three.
 
 The collector picks its next heap target from allocation and collection rates
-it measures in time, so the run does not collect. Building a small system
-image this way peaks at 6 GB.
+it measures in time, so the run gets `COLLECTOR_FLAGS`, which make it collect
+each time the heap has grown by a fixed number of bytes. Where Julia lacks
+those flags, or the process was started with randomization off without the
+flags, the run does not collect, and building the system image of a
+one-package app peaks at 8 to 15 GB.
 
 The current process waits for the run, removes the launcher and exits with the
 run's status. It skips its own exit hooks, which under `--output-o` would write
@@ -285,7 +301,7 @@ function fixed_heap_addresses!()
     current = ccall(:personality, Cint, (Culong,), typemax(UInt32))
     current == -1 && return
     if Culong(current) & ADDR_NO_RANDOMIZE != 0
-        GC.enable(false)
+        collects_by_allocation() || GC.enable(false)
         return
     end
     if ccall(:personality, Cint, (Culong,), Culong(current) | ADDR_NO_RANDOMIZE) == -1
@@ -295,8 +311,10 @@ function fixed_heap_addresses!()
     # element is the empty string after the final one.
     argv = String.(split(read("/proc/self/cmdline", String), '\0'))
     pop!(argv)
+    args = argv[2:end]
+    argv = [argv[1]; COLLECTOR_FLAGS; args]
     launcher = try
-        make_launcher(hash(join(argv[2:end], '\0')), dirname(Sys.BINDIR), pwd())
+        make_launcher(hash(join(args, '\0')), dirname(Sys.BINDIR), pwd())
     catch err
         err isa Base.IOError || rethrow()
         nothing
