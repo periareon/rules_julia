@@ -10,3 +10,11 @@ julia_test(
     env = {"ENTRYPOINT": "$(rlocationpath //julia/private:entrypoint.jl)"},
     deps = ["//julia/runfiles"],
 )
+
+julia_test(
+    name = "install_tree_test",
+    srcs = ["install_tree_test.jl"],
+    data = ["//julia/private:rules_julia_common.jl"],
+    env = {"RULES_JULIA_COMMON": "$(rlocationpath //julia/private:rules_julia_common.jl)"},
+    deps = ["//julia/runfiles"],
+)
