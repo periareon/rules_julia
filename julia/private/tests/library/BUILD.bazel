@@ -1,5 +1,5 @@
 load("//julia:julia_library.bzl", "julia_library")
-load(":precompile_action_test.bzl", "precompile_cpu_target_test", "precompile_cross_platform_test")
+load(":precompile_action_test.bzl", "precompile_cpu_target_test", "precompile_cross_platform_test", "precompile_reproducible_test")
 
 julia_library(
     name = "writelib",
@@ -20,5 +20,10 @@ precompile_cpu_target_test(
 
 precompile_cross_platform_test(
     name = "precompile_cross_platform_test",
+    target_under_test = ":writelib",
+)
+
+precompile_reproducible_test(
+    name = "precompile_reproducible_test",
     target_under_test = ":writelib",
 )

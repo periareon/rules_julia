@@ -612,6 +612,9 @@ def _run_driver(
                 "JULIA_NUM_PRECOMPILE_TASKS": "1",
                 "JULIA_NUM_THREADS": "1",
                 "JULIA_PKG_OFFLINE": "true",
+                # On Windows the linker of Julia 1.12 and later writes this
+                # time into an image. Older ones always write the current time.
+                "SOURCE_DATE_EPOCH": "0",
             },
             env,
         ),
@@ -663,7 +666,12 @@ def _precompile(ctx, *, name, includes, runfiles, dep_depots, toolchain_info, ex
         julia_flags = ["--compiled-modules=yes", "--pkgimages=yes"] + _codegen_flags(ctx, toolchain_info),
         # Package images otherwise target the build host's CPU, which a
         # machine with a different CPU (e.g. a remote executor) rejects.
-        env = {"JULIA_CPU_TARGET": toolchain_info.cpu_target},
+        env = {
+            "JULIA_CPU_TARGET": toolchain_info.cpu_target,
+            # Julia splits an image into one object per compile thread, and
+            # takes their number from the CPUs of the host.
+            "JULIA_IMAGE_THREADS": "1",
+        },
     )
 
     return depot
