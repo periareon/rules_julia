@@ -240,6 +240,45 @@ function initialize()
     return main_full_path, include_paths
 end
 
+# Whether a method that was in use at world `start` or later was replaced by one
+# with the same signature.
+function was_overwritten(method, start)
+    for found in Base._methods_by_ftype(method.sig, -1, Base.get_world_counter())
+        after = found.method
+        after.sig == method.sig && after.primary_world > start || continue
+        before = Base._methods_by_ftype(method.sig, -1, after.primary_world - 1)
+        return any(match -> match.method === method, before)
+    end
+    return false
+end
+
+"""
+    fail_on_overwritten_methods()
+
+With `--warn-overwrite=yes`, make the process fail when the script overwrote a
+method. Julia itself only prints a warning, which a passing test hides.
+
+Julia keeps all methods in one table since 1.12. Older versions only warn.
+"""
+function fail_on_overwritten_methods()
+    Base.JLOptions().warn_overwrite == 1 && isdefined(Core, :methodtable) || return
+    start = Base.get_world_counter()
+    atexit() do code
+        overwritten = Method[]
+        Base.visit(Core.methodtable) do method
+            method isa Method &&
+                method.dispatch_status == 0 &&
+                was_overwritten(method, start) &&
+                push!(overwritten, method)
+        end
+        isempty(overwritten) && return
+        for method in overwritten
+            println(stderr, "ERROR: Method overwritten: ", method)
+        end
+        code == 0 && exit(1)
+    end
+end
+
 end
 
 # Run initialization and get the main script path and include paths
@@ -251,6 +290,8 @@ RULES_JULIA_PROGRAM_FILE, _ = RulesJuliaInit.initialize()
 # (unlike `global PROGRAM_FILE = ...` which fails on 1.10).
 RULES_JULIA_ORIGINAL_PROGRAM_FILE = PROGRAM_FILE
 Core.eval(Base, :(PROGRAM_FILE = $RULES_JULIA_PROGRAM_FILE))
+
+RulesJuliaInit.fail_on_overwritten_methods()
 
 # `include` is run through `invokelatest` so that the script's top-level
 # expressions each observe the bindings defined before them. Wrapping the
