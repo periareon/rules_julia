@@ -16,6 +16,15 @@ def _precompile_cpu_target_impl(ctx):
 
 precompile_cpu_target_test = analysistest.make(_precompile_cpu_target_impl)
 
+def _precompile_reproducible_impl(ctx):
+    env = analysistest.begin(ctx)
+    for action in _precompile_actions(env):
+        asserts.equals(env, "1", action.env.get("JULIA_IMAGE_THREADS"), "the image depends on the CPU count")
+        asserts.equals(env, "0", action.env.get("SOURCE_DATE_EPOCH"), "the image depends on the build time")
+    return analysistest.end(env)
+
+precompile_reproducible_test = analysistest.make(_precompile_reproducible_impl)
+
 def _precompile_cross_platform_impl(ctx):
     env = analysistest.begin(ctx)
 
