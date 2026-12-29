@@ -201,7 +201,27 @@ function compute_includes(config_path)
     return runfiles_dir, include_paths, runfiles_paths
 end
 
+"""
+    fail_exit_inside_test_set(code)
+
+An exit hook that turns the exit code 0 into 1 inside a test set.
+
+A test set reports its failures when it ends, so a script that calls `exit(0)`
+before that would pass with failed tests.
+"""
+function fail_exit_inside_test_set(code::Int32)
+    code == 0 || return
+    id = Base.PkgId(Base.UUID("8dfed614-e22c-5e08-85e1-65c5234f0b40"), "Test")
+    test = get(Base.loaded_modules, id, nothing)
+    test === nothing && return
+    Base.invokelatest(test.get_testset_depth) == 0 && return
+    println(stderr, "ERROR: The process exited with code 0 inside a test set.")
+    exit(1)
+end
+
 function initialize()
+    atexit(fail_exit_inside_test_set)
+
     # Parse arguments
     @debug "Parsing command line arguments."
     config_path, main_path, extra_args = parse_args()
