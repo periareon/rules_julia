@@ -176,26 +176,94 @@ function add_includes!(root::String, includes::Vector{String})
 end
 
 const ADDR_NO_RANDOMIZE = Culong(0x0040000)
+const LOCK_EX = Cint(2)
 
 # The directory the process is re-run from. Julia sees paths under it and
 # images store some of them, so it is named after the command line: the same in
-# every build of an action, and different for actions that run at the same time.
+# every build of an action, and different for actions with other command lines.
 # It lies in the temporary directory, so that directory is part of what the
 # image stores and has to be the same in every build too.
 launcher_path(key::UInt64) =
     joinpath(tempdir(), "rules_julia_" * string(key; base = 16, pad = 16))
 
-# The process id a launcher directory was made by, or `nothing`.
-function launcher_owner(launcher::String)
-    try
-        return tryparse(Int, read(joinpath(launcher, "pid"), String))
-    catch
-        return nothing
+# The file whose lock gives a process the directory `launcher`.
+lock_path(launcher::String) = launcher * ".lock"
+
+"""
+    open_lock(path) -> Base.Filesystem.File
+
+Open the lock file `path`, and make it if there is none.
+
+The file can be another user's, so it is opened for reading, which is enough for
+a lock, and any user can read it whatever the `umask` is.
+"""
+function open_lock(path::String)
+    make = Base.Filesystem.JL_O_CREAT | Base.Filesystem.JL_O_EXCL
+    while true
+        try
+            return Base.Filesystem.open(path, Base.Filesystem.JL_O_RDONLY)
+        catch err
+            (err isa Base.IOError && err.code == Base.UV_ENOENT) || rethrow()
+        end
+        try
+            file = Base.Filesystem.open(path, Base.Filesystem.JL_O_RDONLY | make, 0o644)
+            failed = ccall(:fchmod, Cint, (Cint, Cuint), fd(file), 0o644) == -1
+            systemerror("fchmod $path", failed)
+            return file
+        catch err
+            (err isa Base.IOError && err.code == Base.UV_EEXIST) || rethrow()
+        end
     end
 end
 
 """
-    make_launcher(key, root, cwd)
+    lock_launcher(launcher) -> Base.Filesystem.File
+
+Wait until no other process has the directory `launcher`, and take it.
+
+The lock is on a file next to the directory, and the system drops it when the
+process ends. A process id would not do: sandboxes that share a temporary
+directory can number their processes separately.
+"""
+function lock_launcher(launcher::String)
+    path = lock_path(launcher)
+    while true
+        file = open_lock(path)
+        while ccall(:flock, Cint, (Cint, Cint), fd(file), LOCK_EX) == -1
+            errno = Libc.errno()
+            errno == Libc.EINTR && continue
+            close(file)
+            throw(SystemError("flock $path", errno))
+        end
+        # The process that had the lock removes the file, so this one can be gone.
+        held, named = stat(file), stat(path)
+        (held.device, held.inode) == (named.device, named.inode) && return file
+        close(file)
+    end
+end
+
+"""
+    remove_launcher(launcher, lock)
+
+Remove what `make_launcher` made and let the next process have the directory.
+
+The lock file stays when a killed run of another user left it and the temporary
+directory lets only that user remove it. The next process then locks it again.
+"""
+function remove_launcher(launcher::String, lock::Base.Filesystem.File)
+    try
+        rm(launcher; force = true, recursive = true)
+        rm(lock_path(launcher); force = true)
+    catch err
+        ispath(launcher) && rethrow()
+        (err isa Base.IOError && err.code in (Base.UV_EPERM, Base.UV_EACCES)) || rethrow()
+    finally
+        close(lock)
+    end
+end
+
+"""
+    make_launcher(key, root, cwd) -> launcher, lock
 
 Make a directory at `launcher_path(key)` holding `julia/`, a Julia installation
 that runs the one at `root`, and `cwd/`, a working directory that mirrors `cwd`.
@@ -205,27 +273,14 @@ installation holds copies of `bin/julia` and `lib/libjulia.*`. Everything else,
 in the installation and in the working directory, is a symbolic link.
 
 A directory left by a killed run is replaced. One in use, by the same action
-in another build that shares the temporary directory, leaves this run a random
-name of the same length, and an image that differs from the other build's.
+in another build that shares the temporary directory, is waited for.
 """
 function make_launcher(key::UInt64, root::String, cwd::String)
     launcher = launcher_path(key)
-    while true
-        try
-            mkdir(launcher)
-            break
-        catch err
-            (err isa Base.IOError && err.code == Base.UV_EEXIST) || rethrow()
-        end
-        owner = launcher_owner(launcher)
-        if owner !== nothing && !isdir("/proc/$owner")
-            rm(launcher; force = true, recursive = true)
-        else
-            launcher = launcher_path(rand(UInt64))
-        end
-    end
+    lock = lock_launcher(launcher)
     try
-        write(joinpath(launcher, "pid"), string(getpid()))
+        rm(launcher; force = true, recursive = true)
+        mkdir(launcher)
         julia = mkdir(joinpath(launcher, "julia"))
         for name in readdir(root)
             name in ("bin", "lib") || symlink(joinpath(root, name), joinpath(julia, name))
@@ -247,10 +302,10 @@ function make_launcher(key::UInt64, root::String, cwd::String)
             symlink(joinpath(cwd, name), joinpath(mirror, name))
         end
     catch
-        rm(launcher; force = true, recursive = true)
+        remove_launcher(launcher, lock)
         rethrow()
     end
-    return launcher
+    return launcher, lock
 end
 
 """
@@ -295,11 +350,11 @@ function fixed_heap_addresses!()
     # element is the empty string after the final one.
     argv = String.(split(read("/proc/self/cmdline", String), '\0'))
     pop!(argv)
-    launcher = try
+    launcher, lock = try
         make_launcher(hash(join(argv[2:end], '\0')), dirname(Sys.BINDIR), pwd())
     catch err
-        err isa Base.IOError || rethrow()
-        nothing
+        err isa Union{Base.IOError,SystemError} || rethrow()
+        nothing, nothing
     end
     if launcher === nothing
         ptrs = [pointer.(argv); Ptr{UInt8}(C_NULL)]
@@ -318,7 +373,7 @@ function fixed_heap_addresses!()
         process = run(ignorestatus(cmd))
         process.termsignal == 0 ? process.exitcode : 128 + process.termsignal
     finally
-        rm(launcher; force = true, recursive = true)
+        remove_launcher(launcher, lock)
     end
     ccall(:_exit, Cvoid, (Cint,), status)
 end

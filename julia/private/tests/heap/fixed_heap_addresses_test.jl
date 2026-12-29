@@ -60,6 +60,12 @@ end
                 @test collector == "false"
             end
 
+            @testset "same layout for runs at the same time" begin
+                runs = asyncmap(_ -> probe(dir_a), 1:4)
+                @test all(==(0) ∘ first, runs)
+                @test allequal(last.(runs))
+            end
+
             @testset "exit status is passed on" begin
                 @test probe(dir_a; exit_code = 7)[1] == 7
             end
@@ -67,7 +73,9 @@ end
             @testset "launcher is removed" begin
                 _, out = probe(dir_a)
                 bindir = split(out, '\n')[4]
-                @test !ispath(dirname(dirname(bindir)))
+                launcher = dirname(dirname(bindir))
+                @test !ispath(launcher)
+                @test !ispath(launcher * ".lock")
             end
         end
     end
