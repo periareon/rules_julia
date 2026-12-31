@@ -67,6 +67,12 @@ julia_library(
 
 Packages installed by the `pkg` extension are always set up this way.
 
+Julia stores `@__DIR__` and `@__FILE__` in precompiled packages and system
+images as the paths of the build. On Linux these paths also work at run time. On
+macOS and Windows they do not, so a `julia_library` that reads files next to its
+sources there has to look them up at run time, with
+`dirname(pathof(@__MODULE__))` inside a function.
+
 ## System images
 
 A system image is Julia's own ahead-of-time format: the shared library

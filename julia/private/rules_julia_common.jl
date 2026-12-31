@@ -105,6 +105,26 @@ function stable_path(path)
     return abspath(path)
 end
 
+const TREE_FD = 199
+
+"""
+    open_tree(tree) -> String
+
+Return a path of the runfiles-shaped directory `tree` that is the same in the
+build and in the program that runs.
+
+Julia stores `@__DIR__` and `@__FILE__` in caches and images as they were in the
+build. On Linux the directory is kept open on a fixed descriptor, which child
+processes inherit, so that these paths also exist at run time.
+"""
+function open_tree(tree)
+    Sys.islinux() || return tree
+    directory = Base.Filesystem.open(tree, Base.Filesystem.JL_O_RDONLY)
+    Libc.dup(fd(directory), RawFD(TREE_FD))
+    close(directory)
+    return "/proc/self/fd/$TREE_FD"
+end
+
 """
     fixed_slug!(compiled)
 
