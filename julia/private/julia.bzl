@@ -45,6 +45,7 @@ def _julia_library_impl(ctx):
             runfiles = runfiles.merge(dep[JuliaInfo].runfiles)
         if DefaultInfo in dep:
             runfiles = runfiles.merge(dep[DefaultInfo].default_runfiles)
+    runfiles = runfiles.merge_all([target[DefaultInfo].default_runfiles for target in ctx.attr.data])
 
     dep_depots = julia_common.collect_depots(deps)
     artifact_depots = julia_common.collect_artifact_depots(deps)
