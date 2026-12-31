@@ -10,3 +10,14 @@ julia_test(
     env = {"ENTRYPOINT": "$(rlocationpath //julia/private:entrypoint.jl)"},
     deps = ["//julia/runfiles"],
 )
+
+julia_test(
+    name = "overwritten_methods_test",
+    srcs = ["overwritten_methods_test.jl"],
+    data = [
+        "//julia/private:entrypoint.jl",
+        "//julia/private:rules_julia_common.jl",
+    ],
+    env = {"ENTRYPOINT": "$(rlocationpath //julia/private:entrypoint.jl)"},
+    deps = ["//julia/runfiles"],
+)
