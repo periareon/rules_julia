@@ -1,4 +1,5 @@
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("//julia:julia_library.bzl", "julia_library")
 load("//julia:julia_test.bzl", "julia_test")
 
 write_file(
@@ -6,6 +7,17 @@ write_file(
     out = "generated_data.txt",
     content = ["La-Li-Lu-Le-Lo"],
     newline = "unix",
+)
+
+filegroup(
+    name = "library_data",
+    data = ["library_data.txt"],
+)
+
+julia_library(
+    name = "library_with_data",
+    srcs = ["library_with_data.jl"],
+    data = [":library_data"],
 )
 
 julia_test(
@@ -19,5 +31,8 @@ julia_test(
         "DATA_RLOCATIONPATH": "$(rlocationpath data.txt)",
         "GENERATED_DATA_RLOCATIONPATH": "$(rlocationpath :generated_data.txt)",
     },
-    deps = ["//julia/runfiles"],
+    deps = [
+        ":library_with_data",
+        "//julia/runfiles",
+    ],
 )

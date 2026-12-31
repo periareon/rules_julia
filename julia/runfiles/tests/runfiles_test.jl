@@ -26,6 +26,12 @@ generated_data_rlocationpath = ENV["GENERATED_DATA_RLOCATIONPATH"]
     generated_content = read(generated_data_path, String)
     @test occursin("La-Li-Lu-Le-Lo", generated_content)
 
+    # Test rlocation for the runfiles of a library's data target
+    library_data_path =
+        Runfiles.rlocation(dirname(data_rlocationpath) * "/library_data.txt")
+    @test library_data_path !== nothing
+    @test isfile(library_data_path)
+
     # Test that create() returns a valid runfiles instance
     rf = Runfiles.create()
     @test rf !== nothing
