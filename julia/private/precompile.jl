@@ -28,6 +28,7 @@ function main()
     rm(tree; force = true, recursive = true)
     mkpath(tree)
     install_tree(manifest, tree)
+    tree = open_tree(tree)
 
     # Julia writes new caches to the first depot. The tree and dependency
     # depots follow, then the bundled depots for stdlib caches.

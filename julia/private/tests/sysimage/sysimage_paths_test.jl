@@ -47,7 +47,7 @@ const DRIVER = rlocation(ENV["RULES_JULIA_SYSIMAGE_DRIVER"])
             @test isdir(joinpath(exec, "out", "image.sysimage.a.tree"))
             image = read(archive, String)
             @test !occursin(root, image)
-            @test occursin("/proc/self/cwd/out/image.sysimage.a.tree", image)
+            @test occursin("/proc/self/fd/199/_main/pkg/src/pathpkg.jl", image)
         end
     finally
         rm(root; force = true, recursive = true)

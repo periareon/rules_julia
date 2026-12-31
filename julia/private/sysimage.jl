@@ -78,6 +78,7 @@ function main()
     rm(tree; force = true, recursive = true)
     mkpath(tree)
     install_tree(manifest, tree)
+    tree = open_tree(tree)
 
     empty!(DEPOT_PATH)
     configure_depots!(tree, depots)

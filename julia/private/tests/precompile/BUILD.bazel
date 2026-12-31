@@ -1,4 +1,18 @@
+load("//julia:julia_library.bzl", "julia_library")
 load("//julia:julia_test.bzl", "julia_test")
+
+julia_library(
+    name = "source_directory",
+    srcs = ["source_directory.jl"],
+    data = ["source_directory.txt"],
+)
+
+julia_test(
+    name = "source_directory_test",
+    srcs = ["source_directory_test.jl"],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [":source_directory"],
+)
 
 julia_test(
     name = "precompile_paths_test",

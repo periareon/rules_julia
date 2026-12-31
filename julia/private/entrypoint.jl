@@ -193,6 +193,7 @@ function compute_includes(config_path)
         runfiles_dir = abspath(runfiles_dir)
     end
     ENV["RUNFILES_DIR"] = runfiles_dir
+    open_tree(runfiles_dir)
 
     # Expose build-time precompile caches and add the include paths to LOAD_PATH.
     configure_depots!(runfiles_dir, depots)
